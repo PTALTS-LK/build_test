@@ -40,10 +40,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # 与本地开发环境保持一致；升级 Flutter 时同时检查：
-  # - Android 的 Gradle / AGP / KGP / NDK（见 android/ 与下方 android job 的 sdk packages）
-  # - Linux 构建依赖（libgtk-3-dev 等，见 linux job 的 deps）
   FLUTTER_VERSION: 3.50.0
+  RCT_NO_CN_MIRRORS: '1'
 
 jobs:
   linux:
@@ -123,10 +121,9 @@ jobs:
           cache: false
 
       - name: build
-        # 显式用 bash：Windows runner 默认是 pwsh，跑 .sh 不会同步等完
-        # （详见开发备注：步骤显示成功但产物没生成）
         shell: bash
         env:
+          RCT_DL_DIRECT: '1'
           RCT_LIBUSB: ${{ inputs.libusb }}
           RCT_VERSION_PREFIX: ${{ inputs.prefix }}
         run: |
@@ -219,14 +216,11 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          # AGP 9 / Gradle 9 要求 JDK 17+，本地用 21 验证过，CI 保持一致
           java-version: '21'
 
       - name: sdk
         uses: android-actions/setup-android@v4
         with:
-          # ndk 28.2.13676358 是 Flutter 3.50 的硬性要求（各插件都按它编译，
-          # 混用 27 会在 stripDebugDebugSymbols 阶段失败）
           packages: 'platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1'
           log-accepted-android-sdk-licenses: false
 
@@ -237,8 +231,6 @@ jobs:
           channel: stable
           cache: false
 
-      # release 签名：keystore 以 base64 存进 Secrets，构建前还原成文件。
-      # 缺少 ANDROID_KEYSTORE_BASE64 时跳过 —— 产物会退回 debug 证书（不能上架、不能覆盖升级）。
       - name: signing
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
